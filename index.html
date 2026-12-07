@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>間取り確定前 図面チェックリスト</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1d2330;--sub:#6b7385;--line:#e3e6ec;--ok:#1f9d55;--ng:#d93a3a;--pri:#2457d6;--chip:#eef1f6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151b;--card:#1b2029;--text:#e8ebf2;--sub:#98a0b3;--line:#2b3240;--ok:#38c172;--ng:#f06060;--pri:#6c93f5;--chip:#252c39}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP","Hiragino Sans",sans-serif;font-size:16px;padding-bottom:120px}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5;padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+h1{font-size:17px;margin:0 0 8px}
+.meta{display:flex;gap:8px}
+.meta input{flex:1;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:15px}
+.bar{height:8px;background:var(--chip);border-radius:4px;margin-top:10px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.stat{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:5px}
+main{padding:10px 12px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.cat h2{margin:0;padding:12px 14px;font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;background:var(--chip)}
+.cat h2 span{font-size:12px;color:var(--sub);font-weight:400}
+.item{border-top:1px solid var(--line);padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.mark{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--sub);background:var(--card)}
+.s1 .mark{background:var(--ok);border-color:var(--ok);color:#fff}
+.s2 .mark{background:var(--ng);border-color:var(--ng);color:#fff}
+.s3 .mark{background:var(--sub);border-color:var(--sub);color:#fff}
+.s3 .t{color:var(--sub)}
+.body{flex:1;min-width:0}
+.t{line-height:1.45}
+.hint{font-size:12px;color:var(--sub);margin-top:2px}
+.item textarea{display:none;width:100%;margin-top:8px;padding:8px;border:1px solid var(--ng);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;resize:vertical;min-height:56px}
+.s2 textarea{display:block}
+.collapsed .item{display:none}
+.foot{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;z-index:6}
+button{font:inherit;font-size:15px;border:0;border-radius:10px;padding:13px 10px;cursor:pointer}
+.pri{flex:2;background:var(--pri);color:#fff;font-weight:700}
+.sec{flex:1;background:var(--chip);color:var(--text)}
+.msg{position:fixed;left:12px;right:12px;bottom:84px;background:#222;color:#fff;border-radius:10px;padding:12px;font-size:14px;display:none;z-index:9}
+.legend{font-size:12px;color:var(--sub);padding:2px 4px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>確定前セルフチェックリスト（申請↔意匠）</h1>
+  <div class="meta">
+    <input id="proj" placeholder="○○様邸" autocomplete="off">
+    <input id="who" placeholder="確認者" autocomplete="off" style="max-width:34%">
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="stat"><span id="st1"></span><span id="st2"></span></div>
+</header>
+<main>
+  <div class="legend">項目をタップ：未確認 → OK → 要確認（メモ入力） → 無（該当なし） → 未確認</div>
+  <div id="list"></div>
+</main>
+<div class="foot">
+  <button class="sec" id="reset">リセット</button>
+  <button class="sec" id="copy">テキストコピー</button>
+  <button class="pri" id="pdf">PDFを保存</button>
+</div>
+<div class="msg" id="msg"></div>
+
+<script>
+const DATA=[
+["配置図",[["現況測量図の反映","BMを図面に反映、解体済みのもの・レベルは図面から削除"],["方位","真北方向注意、図面左上に統一"],["SGLの設定","GL=BM+○○（仮）を記載"],["配置寸法を囲む赤枠","追い出し寸法は擁壁、隣地越境がある部分は避ける。小数点以下記載なし"],["水道メーター、雨水桝、汚水桝の位置","建物との干渉はないか、合流or分流確認"],["給湯設備の位置","エコキュートの場合は基礎寸法・基礎の配置寸法記載／高圧タイプは追記・容量表記／エコジョーズでフルオートに変更の場合は追記（標準はセミオート）"],["ガスメーターの位置","ガス使用の場合記載"],["境界構造物、土留め","完了検査前に存在する、新設CB・既存CB・CP・擁壁、控え壁・ブロックカット記載"],["深基礎","深基礎H＝○○、深基礎範囲、インナーガレージある時はスラブ天端を下げる"],["敷地内側溝","側溝グレーチングの有無・敷地内側溝（豊中市）"],["駐車、駐輪スペース、緑化率の確認","【箕面・守口】駐車1台(2.4m×5m)、駐輪2台(0.6m×2m)　【箕面】緑化"],["敷地設定の確認","設定の元となる図面が正しいか、道路後退、隣地越境物を敷地から除いているか"],["敷地面積の確認","申請敷地面積で記載、越境部分は元の面積から除く"],["建物垂直と境界ポイントとの距離","地縄時に必要"],["建物の外壁寸法","地縄時に必要、1階部分の外部寸法記載"]]],
+["配置図・平面図共通",[["追加申請、仕様について","申請依頼書・構造仕様書と内容を一致させる（長期、性能評価、省令準耐火など）"],["準防火地域or法22条地域の記載",""],["施工床面積の確認","バルコニー・吹き抜・インナーガレージ"],["長期優良住宅取得の場合の床面積確認","床面積75㎡以上あるか／少なくとも1つの階の床面積が40㎡以上あるか（階段・吹き抜け・インナーバルコニー・バルコニー・インナーガレージを除く）"],["玄関ドア、ポーチ位置記載",""],["段差表記","ダウンフロア/玄関かまち/バルコニーまたぎ/その他段差　寸法不要"],["寸法を正しく記載","少数以下が出る場合、第1位まで記載"],["柱間寸法の記載","455、910以外のスパンの場合全箇所"],["天井点検口、床下点検口","屋根下、水回り下、分電盤"],["サッシ記号、追加指示","型・透明・網入/防火/ハンドル仕様記載、サッシ寄方向。防火窓は必ず「防火」記載"],["天井高","全室必要。ダウンフロア部はダウンフロアライン～天井まで（段差寸法も記載）、勾配天井部高さ表記。サッシと天井高表記に矛盾がないか"],["腰壁・垂壁の記載",""],["AC設置位置","AC室内・室外の設置場所確保、搬入経路検討"],["建具サイズ記入されているか",""],["大型家具の搬入経路確認",""],["桁落ちライン・桁落ち寸法",""],["非耐力壁の指示","ニッチ・室内窓検討がある場合"],["基礎部ふかし仕上がり位置","ふかし位置破線で指示、寸法不要"],["代替進入口","3階建ての場合、W750H1200以上のサッシサイズ／内円1mのサッシサイズ"],["床補強","グランドピアノ等ある場合"],["独立柱・梁の仕上げ","省令準耐火、イ準耐火はクロス巻のみ"],["勾配天井のハッチング",""],["小屋裏収納/ロフトの記載","平面図に小屋裏収納の絵追加、CH＝1400以下まで。はしごスペース問題ないか"],["避難経路が確保できているか","3F建ての場合、避難経路として有効750あるか"]]],
+["外部",[["ポーチ寸法、ポーチ下地寸法","配置がわかりにくい場合は配置寸法記載、あれば勝手口にも"],["樋、けり出し配管位置","「□樋」の表記"],["バルコニー排水方向",""],["隣地窓、バルコニー視線",""],["下階の外壁線、寸法","1階に下屋がある場合2階平面、2階に下屋がある場合3階平面に記載"]]],
+["居室共通",[["採光、換気、排煙は確保できているか","納戸は1室までとし、居室は納戸とならないよう設計。LDKは必ず採光換気排煙クリア"],["給気口、追加の換気扇・換気スイッチ",""],["照明計画により採光確保、申請上非居室の記載","必要な場合に記載"]]],
+["LDK",[["キッチンにシロッコファン","ダクト抜く方向を図示、梁と干渉しないかPC図チェックOKか"],["IHorガスコンロ",""],["キッチン寸法","アイランド・ペニンシュラの場合追い出し寸法"],["別途手洗い","設置有の場合図面記載"],["24時間換気","換気扇とスイッチはセットで記載、【24H】の文字不要"]]],
+["UB",[["けり出し配管・PS","下の階に間仕切り壁がないか、外部配管と窓等の干渉はないか、梁干渉ないか"],["2階UBの場合下の階の天井高さ・間仕切り壁","配管経路の確認"],["UB換気扇",""]]],
+["階段",[["段数表記",""],["手摺表記","4段目以降必須"],["階段下、階段上の計画に問題ないか","【2F建】上階フロアかぶり2段目まで【3F建】1段目まで（不可の場合も有）。以降は床上げ必須"],["意匠図に「梁成注意」等の文言入れる",""]]],
+["立面図",[["樋",""],["桁落ち寸法",""],["屋根勾配","大屋根、下屋注意"],["全箇所軒・樋の出寸法","越境注意"],["けり出し配管","配管経路、梁組注意"],["斜線制限の検討はしたか","平均GL不利ぎみに検討（道路斜線・高度斜線・北側斜線）"],["斜線検討NGの場合、天空率依頼しているか","依頼後からUPまで約10日～2週間"],["窓が立面図と相違ないか",""],["防水の立ち上がりに問題がないか","立上り300㎜確保"],["階高を間違えていないか","床の厚み、基礎立上り確認"]]],
+["一種換気・Z空調",[["吹き出し口に非耐力壁記載","筋交いと吹き出し口が干渉していないか"],["プレカットを依頼した上で経路検討しているか","本体、配管が納まる根拠があるか"],["天井高さが下がる部分は図面記載があるか","下がる部分の天井高記載"],["経路が図面に反映されているか",""],["トイレに排気口があるか","パナソニック一種換気の場合は無"],["基礎内の点検ができるか","基礎がふさがれる可能性がある場合、床下点検口追加"],["換気扇のスイッチを記載しているか",""]]],
+["依頼時添付資料",[["確定前図面",""],["構造仕様書",""],["敷地設定した資料","確定測量資料、地積測量図、確定区割図"],["一種換気資料",""],["太陽光資料",""],["基礎壁量(2F)・構造図(3F)・プレカット図依頼してますか？",""]]]
+];
+const KEY="zumen-checklist-v4";
+let st={proj:"",who:"",s:{},m:{},col:{}};
+try{const r=localStorage.getItem(KEY);if(r)st=Object.assign(st,JSON.parse(r))}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const $=id=>document.getElementById(id);
+const LAB=["","OK","要","無"];
+function render(){
+  const root=$("list");root.textContent="";
+  DATA.forEach((c,ci)=>{
+    const box=document.createElement("section");box.className="cat"+(st.col[ci]?" collapsed":"");
+    const h=document.createElement("h2");const n=document.createElement("b");n.textContent=c[0];
+    const cnt=document.createElement("span");h.append(n,cnt);
+    h.onclick=()=>{st.col[ci]=!st.col[ci];box.classList.toggle("collapsed");save()};
+    box.append(h);
+    c[1].forEach((row,ii)=>{const t=row[0],nt=row[1]||"";
+      const k=ci+"-"+ii;const s=st.s[k]||0;
+      const it=document.createElement("div");it.className="item s"+s;
+      const mk=document.createElement("div");mk.className="mark";mk.textContent=LAB[s]||"未";
+      const b=document.createElement("div");b.className="body";
+      const tt=document.createElement("div");tt.className="t";tt.textContent=t;
+      const ta=document.createElement("textarea");ta.placeholder="指摘内容・修正依頼をメモ";ta.value=st.m[k]||"";
+      ta.oninput=()=>{st.m[k]=ta.value;save()};
+      ta.onclick=e=>e.stopPropagation();
+      const hn=document.createElement("div");hn.className="hint";hn.textContent=nt;b.append(tt,hn,ta);it.append(mk,b);
+      const tap=()=>{const v=((st.s[k]||0)+1)%4;st.s[k]=v;save();
+        it.className="item s"+v;mk.textContent=LAB[v]||"未";if(v===2)ta.focus();stats()};
+      mk.onclick=tap;tt.onclick=tap;
+      box.append(it);
+    });
+    root.append(box);
+  });
+  stats();
+}
+function stats(){
+  let tot=0,ok=0,ng=0,na=0;
+  DATA.forEach((c,ci)=>{let o=0;c[1].forEach((_,ii)=>{tot++;const v=st.s[ci+"-"+ii]||0;if(v===1){ok++;o++}if(v===2){ng++;o++}if(v===3){na++;o++}});
+    const sp=$("list").children[ci].querySelector("h2 span");sp.textContent=o+" / "+c[1].length});
+  $("bar").style.width=((ok+ng+na)/tot*100)+"%";
+  $("st1").textContent="確認済 "+(ok+ng+na)+" / "+tot+"　OK "+ok+"　無 "+na;
+  $("st2").textContent="要確認 "+ng;
+}
+$("proj").value=st.proj;$("who").value=st.who;
+$("proj").oninput=e=>{st.proj=e.target.value;save()};
+$("who").oninput=e=>{st.who=e.target.value;save()};
+function toast(t){const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display="none",4500)}
+$("reset").onclick=()=>{if($("reset").dataset.arm){st.s={};st.m={};save();render();$("reset").textContent="リセット";delete $("reset").dataset.arm}
+  else{$("reset").dataset.arm=1;$("reset").textContent="本当に？";setTimeout(()=>{$("reset").textContent="リセット";delete $("reset").dataset.arm},3000)}};
+
+function today(){const d=new Date();return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate()}
+function textReport(){
+  let o="【図面チェック結果】\n様邸: "+(st.proj||"(未入力)")+"\n確認者: "+(st.who||"-")+"\n日付: "+today()+"\n\n";
+  const ng=[];
+  DATA.forEach((c,ci)=>c[1].forEach((t,ii)=>{const k=ci+"-"+ii;if(st.s[k]===2)ng.push("・["+c[0]+"] "+t[0]+(st.m[k]?"\n   → "+st.m[k]:""))}));
+  o+="■要確認 "+ng.length+"件\n"+(ng.join("\n")||"なし");
+  return o;
+}
+$("copy").onclick=async()=>{
+  const t=textReport();
+  try{await navigator.clipboard.writeText(t);toast("コピーしました。Larkに貼り付けできます")}
+  catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.append(ta);ta.select();
+    try{document.execCommand("copy");toast("コピーしました")}catch(_){toast("コピーできませんでした")}ta.remove()}
+};
+
+/* ---- PDF（Canvasに描画 → JPEG → 最小PDF） ---- */
+const W=1240,H=1754,M=80;
+function makePages(){
+  const pages=[];let cv,g,y;
+  const font=(px,b)=>g.font=(b?"bold ":"")+px+'px "Noto Sans JP","Noto Sans CJK JP","Hiragino Sans",sans-serif';
+  function np(){cv=document.createElement("canvas");cv.width=W;cv.height=H;g=cv.getContext("2d");
+    g.fillStyle="#fff";g.fillRect(0,0,W,H);g.fillStyle="#111";g.textBaseline="top";pages.push(cv);y=M}
+  function wrap(t,mw){const out=[];let line="";for(const ch of t){if(ch==="\n"){out.push(line);line="";continue}
+    if(g.measureText(line+ch).width>mw){out.push(line);line=ch}else line+=ch}out.push(line);return out}
+  np();
+  font(44,true);g.fillText("確定前セルフチェックリスト",M,y);y+=64;
+  font(28);g.fillText("様邸: "+(st.proj||"-"),M,y);y+=42;
+  g.fillText("確認者: "+(st.who||"-")+"　　日付: "+today(),M,y);y+=48;
+  let ok=0,ng=0,na=0,tot=0;DATA.forEach((c,ci)=>c[1].forEach((_,ii)=>{tot++;const v=st.s[ci+"-"+ii]||0;if(v===1)ok++;if(v===2)ng++;if(v===3)na++}));
+  font(28,true);g.fillText("OK "+ok+" ／ 要確認 "+ng+" ／ 無 "+na+" ／ 未確認 "+(tot-ok-ng-na)+"（全"+tot+"項目）",M,y);y+=56;
+  g.fillStyle="#ccc";g.fillRect(M,y,W-2*M,2);y+=22;
+  DATA.forEach((c,ci)=>{
+    if(y>H-200)np();
+    font(30,true);g.fillStyle="#e9eef9";g.fillRect(M,y,W-2*M,48);g.fillStyle="#1a3a8a";g.fillText(c[0],M+14,y+8);y+=62;
+    c[1].forEach((row,ii)=>{const t=row[0],nt=row[1]||"";
+      const k=ci+"-"+ii,v=st.s[k]||0;
+      font(27);const tl=wrap(t,W-2*M-90);font(21);const nl=nt?wrap("※"+nt,W-2*M-90):[];
+      let ml=[];if(v===2&&st.m[k]){font(25);ml=wrap("→ "+st.m[k],W-2*M-110)}
+      const need=nl.length*28+tl.length*38+ml.length*34+22;
+      if(y+need>H-M)np();
+      const cx=M+26,cy=y+22;
+      g.beginPath();g.arc(cx,cy,22,0,7);
+      g.fillStyle=v===1?"#1f9d55":v===2?"#d93a3a":v===3?"#888":"#fff";g.fill();
+      g.lineWidth=2;g.strokeStyle=v?"#0000":"#999";g.stroke();
+      font(20,true);g.textAlign="center";g.fillStyle=v?"#fff":"#888";g.fillText(v===1?"OK":v===2?"要":v===3?"無":"未",cx,cy-11);g.textAlign="left";
+      g.fillStyle="#111";font(27);tl.forEach((l,i)=>g.fillText(l,M+70,y+i*38));
+      let yy=y+tl.length*38;
+      if(nl.length){font(21);g.fillStyle="#666";nl.forEach((l,i)=>g.fillText(l,M+70,yy+i*28));yy+=nl.length*28}
+      if(ml.length){font(25);g.fillStyle="#b02020";ml.forEach((l,i)=>g.fillText(l,M+90,yy+i*34));yy+=ml.length*34}
+      y=yy+16;g.fillStyle="#eee";g.fillRect(M+70,y-8,W-2*M-70,1);
+    });
+    y+=14;
+  });
+  return pages;
+}
+function buildPDF(pages){
+  const enc=new TextEncoder(),parts=[],off=[];let len=0;
+  const push=d=>{const b=typeof d==="string"?enc.encode(d):d;parts.push(b);len+=b.length};
+  const imgs=pages.map(c=>{const b=atob(c.toDataURL("image/jpeg",0.82).split(",")[1]);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u});
+  const n=pages.length;
+  push("%PDF-1.4\n");
+  off[1]=len;push("1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n");
+  off[2]=len;push("2 0 obj<</Type/Pages/Count "+n+"/Kids["+pages.map((_,i)=>(3+3*i)+" 0 R").join(" ")+"]>>endobj\n");
+  pages.forEach((_,i)=>{
+    const p=3+3*i,c=p+1,im=p+2;
+    off[p]=len;push(p+" 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Im0 "+im+" 0 R>>>>/Contents "+c+" 0 R>>endobj\n");
+    const cs="q 595 0 0 842 0 0 cm /Im0 Do Q";
+    off[c]=len;push(c+" 0 obj<</Length "+cs.length+">>stream\n"+cs+"\nendstream endobj\n");
+    off[im]=len;push(im+" 0 obj<</Type/XObject/Subtype/Image/Width "+W+"/Height "+H+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+imgs[i].length+">>stream\n");
+    push(imgs[i]);push("\nendstream endobj\n");
+  });
+  const total=3+3*n,xr=len;
+  let x="xref\n0 "+total+"\n0000000000 65535 f \n";
+  for(let i=1;i<total;i++)x+=String(off[i]).padStart(10,"0")+" 00000 n \n";
+  push(x+"trailer<</Size "+total+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF");
+  return new Blob(parts,{type:"application/pdf"});
+}
+$("pdf").onclick=async()=>{
+  let blob;
+  try{blob=buildPDF(makePages())}catch(e){toast("PDF作成に失敗しました");return}
+  const name="確定前チェック_"+(st.proj||"無題")+"_"+today().replace(/\//g,"-")+".pdf";
+  try{
+    const f=new File([blob],name,{type:"application/pdf"});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  try{
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download=name;
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    toast("PDFをダウンロードしました。Larkのチャットに添付して共有できます");
+  }catch(e){toast("保存できませんでした。「テキストコピー」をお使いください")}
+};
+render();
+</script>
+</body>
+</html>
